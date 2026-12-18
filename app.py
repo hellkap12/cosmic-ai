@@ -149,15 +149,12 @@ def chat(req: ChatRequest):
 
         current_parts = []
         for att in (req.attachments or [])[:4]:
-            try:
-                raw_bytes = base64.b64decode(att.data_base64)
-                if len(raw_bytes) > 10 * 1024 * 1024:
-                    return JSONResponse({"error": f"A fájl túl nagy: {att.name}"}, status_code=400)
-                current_parts.append(
-                    types.Part.from_bytes(data=raw_bytes, mime_type=att.mime_type or "application/octet-stream")
-                )
-            except Exception:
-                return JSONResponse({"error": f"Hibás melléklet: {att.name}"}, status_code=400)
+            raw_bytes = base64.b64decode(att.data_base64)
+            if len(raw_bytes) > 10 * 1024 * 1024:
+                return JSONResponse({"error": f"A fájl túl nagy: {att.name}"}, status_code=400)
+            current_parts.append(
+                types.Part.from_bytes(data=raw_bytes, mime_type=att.mime_type or "application/octet-stream")
+            )
 
         prompt_text = (req.message or "").strip() or ("Elemezd a csatolt fájlt." if current_parts else "")
         if not prompt_text and not current_parts:
@@ -166,7 +163,6 @@ def chat(req: ChatRequest):
             current_parts.append(types.Part.from_text(text=prompt_text))
 
         contents.append(types.Content(role="user", parts=current_parts))
-
         tools = [types.Tool(google_search=types.GoogleSearch())] if req.use_search else None
 
         response = client.models.generate_content(
@@ -175,8 +171,8 @@ def chat(req: ChatRequest):
             config=types.GenerateContentConfig(
                 system_instruction=(
                     "A te neved Cosmic AI. Segítőkész, pontos, barátságos magyar AI asszisztens vagy. "
-                    "Használd a korábbi üzenetek kontextusát, elemezd a csatolt képeket/fájlokat, "
-                    "és ha webkeresés aktív, támaszkodj friss forrásokra. Legyél átlátható és tömör."
+                    "Használd a kontextust, elemezd a csatolt képeket/fájlokat, és webkeresésnél "
+                    "támaszkodj friss forrásokra."
                 ),
                 tools=tools,
             ),
@@ -190,19 +186,15 @@ def get_chats(user_id: str):
     path = _safe_user_path(user_id)
     if not path.exists():
         return {"sessions": []}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return {"sessions": data if isinstance(data, list) else []}
-    except Exception as e:
-        return JSONResponse({"error": f"Olvasási hiba: {e}"}, status_code=500)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {"sessions": data if isinstance(data, list) else []}
 
 @app.put("/api/chats/{user_id}")
 def save_chats(user_id: str, req: ChatsSyncRequest):
     path = _safe_user_path(user_id)
-    try:
-        trimmed = (req.sessions or [])[:50]
-        path.write_text(json.dumps(trimmed, ensure_ascii=False), encoding="utf-8")
-        return {"ok": True}
+    trimmed = (req.sessions or [])[:50]
+    path.write_text(json.dumps(trimmed, ensure_ascii=False), encoding="utf-8")
+    return {"ok": True}
     except Exception as e:
         return JSONResponse({"error": f"Mentési hiba: {e}"}, status_code=500)
 
