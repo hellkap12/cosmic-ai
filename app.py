@@ -44,6 +44,10 @@ class TitleRequest(BaseModel):
     reply: str = ""
 
 
+class ImageRequest(BaseModel):
+    prompt: str
+
+
 class GoogleAuthRequest(BaseModel):
     credential: str
 
@@ -134,7 +138,8 @@ def chat(req: ChatRequest):
         current_parts = []
         for att in (req.attachments or [])[:4]:
             raw_bytes = base64.b64decode(att.data_base64)
-            if len(raw_bytes) > 10 * 1024 * 1024:
+            max_bytes = 25 * 1024 * 1024 if (att.mime_type or "").startswith("video/") else 10 * 1024 * 1024
+            if len(raw_bytes) > max_bytes:
                 return JSONResponse({"error": f"A fájl túl nagy: {att.name}"}, status_code=400)
             current_parts.append(
                 types.Part.from_bytes(data=raw_bytes, mime_type=att.mime_type or "application/octet-stream")
@@ -166,6 +171,47 @@ def chat(req: ChatRequest):
         return JSONResponse({"error": f"AI hiba: {e}"}, status_code=500)
 
 
+@app.post("/api/image")
+def generate_image(req: ImageRequest):
+    prompt = (req.prompt or "").strip()
+    if not prompt:
+        return JSONResponse({"error": "Adj meg képleírást."}, status_code=400)
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.1-flash-image",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_modalities=["TEXT", "IMAGE"],
+            ),
+        )
+        image_base64 = None
+        mime_type = "image/png"
+        text_reply = ""
+        candidates = getattr(response, "candidates", None) or []
+        for cand in candidates:
+            content = getattr(cand, "content", None)
+            for part in (getattr(content, "parts", None) or []):
+                if getattr(part, "text", None):
+                    text_reply += part.text
+                inline_data = getattr(part, "inline_data", None)
+                if inline_data and getattr(inline_data, "data", None):
+                    raw = inline_data.data
+                    if isinstance(raw, bytes):
+                        image_base64 = base64.b64encode(raw).decode("utf-8")
+                    else:
+                        image_base64 = str(raw)
+                    mime_type = getattr(inline_data, "mime_type", None) or "image/png"
+        if not image_base64:
+            return JSONResponse({"error": "A modell nem adott vissza képet."}, status_code=502)
+        return {
+            "reply": text_reply.strip() or f"Kép elkészült: {prompt}",
+            "image_base64": image_base64,
+            "mime_type": mime_type,
+        }
+    except Exception as e:
+        return JSONResponse({"error": f"Képgenerálási hiba: {e}"}, status_code=500)
+
+
 @app.get("/api/chats/{user_id}")
 def get_chats(user_id: str):
     path = _safe_user_path(user_id)
@@ -184,7 +230,7 @@ def save_chats(user_id: str, req: ChatsSyncRequest):
     try:
         trimmed = (req.sessions or [])[:50]
         path.write_text(json.dumps(trimmed, ensure_ascii=False), encoding="utf-8")
-        return {"ok": True}
+        return {"ok": True, "count": len(trimmed)}
     except Exception as e:
         return JSONResponse({"error": f"Mentési hiba: {e}"}, status_code=500)
 
