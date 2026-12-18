@@ -639,8 +639,12 @@
       <img src="/avatar.png" alt="Cosmic AI" onerror="this.style.display='none'" />
       <h2>Cosmic AI</h2>
       <p>Nyomd meg a gombot, és válaszd ki a Google-fiókodat a belépéshez.</p>
+      <div id="gsiButtonWrap" style="width:100%;display:flex;justify-content:center;min-height:44px;"></div>
       <button class="btn-google-fallback" id="googleLoginBtn" type="button">
         Bejelentkezés Google-fiókkal
+      </button>
+      <button class="tool-btn" id="retryAuthBtn" type="button" style="display:none;">
+        ↻ Kapcsolat újrapróbálása
       </button>
       <div class="auth-error" id="authError"></div>
     </div>
@@ -703,6 +707,7 @@
             <label class="tool-btn" for="fileInput">📎 Fájl / Kép</label>
             <input id="fileInput" type="file" accept="image/*,.pdf,.txt,.md,.csv,.json,.py,.js,.html" style="display:none" />
             <button class="tool-btn" id="searchToggle" type="button">🌐 Webkeresés: Ki</button>
+            <button class="tool-btn" id="clearActiveChatBtn" type="button">🗑 Csevegés törlése</button>
           </div>
           <div id="attachmentPreview"></div>
         </div>
@@ -718,9 +723,9 @@
     const authGate = document.getElementById("authGate");
     const authError = document.getElementById("authError");
     const googleLoginBtn = document.getElementById("googleLoginBtn");
-    const historyListEl = document.getElementById("historyList");
-    const sidebar = document.getElementById("sidebar");
-    const overlay = document.getElementById("overlay");
+    const retryAuthBtn = document.getElementById("retryAuthBtn");
+    const gsiButtonWrap = document.getElementById("gsiButtonWrap");
+    const clearActiveChatBtn = document.getElementById("clearActiveChatBtn");
     const menuBtn = document.getElementById("menuBtn");
     const sidebarToggle = document.getElementById("sidebarToggle");
     const newChat = document.getElementById("newChat");
@@ -961,65 +966,65 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Sikertelen belépés");
-        authError.textContent = "";
-        setUser(data.user);
-      } catch (err) {
-        authError.style.color = "#fca5a5";
-        authError.textContent = err.message;
-      } finally {
-        isSigningIn = false;
-        googleLoginBtn.disabled = false;
-        googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
-      }
-    }
-
-    function ensureTokenClient() {
-      if (tokenClient) return true;
-      if (!googleClientId || !window.google?.accounts?.oauth2) return false;
-      tokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: googleClientId,
-        scope: "openid profile email",
-        prompt: "select_account",
-        error_callback: (err) => {
-          isSigningIn = false;
-          googleLoginBtn.disabled = false;
-          googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
-          authError.style.color = "#fca5a5";
-          authError.textContent = "A Google felugró ablak nem nyílt meg vagy megszakadt (" + (err?.type || "popup") + ").";
-        },
-        callback: (resp) => {
-          if (resp.error) {
-            isSigningIn = false;
-            googleLoginBtn.disabled = false;
-            googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
-            authError.style.color = "#fca5a5";
-            authError.textContent = "Belépés megszakítva: " + resp.error;
-            return;
+    function renderGoogleSignInButton() {
+      if (!googleClientId || !window.google?.accounts?.id || !gsiButtonWrap) return;
+      try {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: async (resp) => {
+            if (!resp?.credential) return;
+            authError.style.color = "#93c5fd";
+            authError.textContent = "Google-fiók ellenőrzése...";
+            try {
+              const res = await fetch("/api/auth/google", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ credential: resp.credential })
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || "Sikertelen belépés");
+              authError.textContent = "";
+              setUser(data.user);
+            } catch (err) {
+              authError.style.color = "#fca5a5";
+              authError.textContent = err.message;
+              retryAuthBtn.style.display = "inline-flex";
+            }
           }
-          handleAccessToken(resp.access_token);
-        }
-      });
-      return true;
+        });
+        gsiButtonWrap.innerHTML = "";
+        window.google.accounts.id.renderButton(gsiButtonWrap, {
+          theme: "filled_blue",
+          size: "large",
+          shape: "pill",
+          text: "signin_with",
+          width: 310
+        });
+      } catch (_) {}
     }
 
-    function loadGoogleScriptFallback() {
-      return new Promise((resolve) => {
-        if (window.google?.accounts?.oauth2) return resolve(true);
-        const existing = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
-        if (existing) {
-          existing.addEventListener("load", () => resolve(Boolean(window.google?.accounts?.oauth2)), { once: true });
-          existing.addEventListener("error", () => resolve(false), { once: true });
-          return;
-        }
-        const script = document.createElement("script");
-        script.src = "https://accounts.google.com/gsi/client";
-        script.async = true;
-        script.defer = true;
-        script.onload = () => resolve(Boolean(window.google?.accounts?.oauth2));
-        script.onerror = () => resolve(false);
-        document.head.appendChild(script);
-      });
-    }
+    retryAuthBtn.addEventListener("click", async () => {
+      retryAuthBtn.style.display = "none";
+      authError.style.color = "#93c5fd";
+      authError.textContent = "Google-kapcsolat újrapróbálása...";
+      await loadGoogleScriptFallback();
+      renderGoogleSignInButton();
+      googleLoginBtn.click();
+    });
+
+    clearActiveChatBtn.addEventListener("click", () => {
+      if (!currentUser) {
+        authGate.classList.remove("hidden");
+        return;
+      }
+      const s = activeSession();
+      if (!s) return;
+      s.messages = [];
+      s.title = "Új csevegés";
+      saveSessions();
+      renderHistoryList();
+      renderMessages();
+    });
 
     googleLoginBtn.addEventListener("click", async () => {
       if (isSigningIn) return;
@@ -1094,9 +1099,11 @@
           attempts += 1;
           if (ensureTokenClient()) {
             clearInterval(waitGoogle);
+            renderGoogleSignInButton();
           } else if (attempts >= 40) {
             clearInterval(waitGoogle);
             authError.textContent = "A Google-szkript nem töltött be (ellenőrizd a blokkolókat/hálózatot).";
+            retryAuthBtn.style.display = "inline-flex";
           }
         }, 250);
       } catch (_) {
