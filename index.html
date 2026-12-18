@@ -447,6 +447,68 @@
       background: rgba(168, 85, 247, 0.2);
     }
 
+    .plus-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .plus-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .plus-btn:hover { background: rgba(168, 85, 247, 0.22); border-color: rgba(168, 85, 247, 0.6); }
+
+    .plus-menu {
+      display: none;
+      position: absolute;
+      bottom: 48px;
+      left: 0;
+      min-width: 215px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      z-index: 40;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .plus-menu.open { display: flex; }
+
+    .plus-item {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 10px;
+      text-align: left;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .plus-item:hover { background: rgba(255, 255, 255, 0.08); }
+
+    .bubble img.gen-img {
+      display: block;
+      max-width: 100%;
+      border-radius: 12px;
+      margin-top: 8px;
+      border: 1px solid var(--border);
+    }
+
     .attachment-chip {
       background: rgba(79, 108, 255, 0.16);
       border: 1px solid rgba(79, 108, 255, 0.45);
@@ -704,14 +766,24 @@
       <div class="composer-wrap">
         <div class="composer-tools">
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <label class="tool-btn" for="fileInput">📎 Fájl / Kép</label>
-            <input id="fileInput" type="file" accept="image/*,.pdf,.txt,.md,.csv,.json,.py,.js,.html" style="display:none" />
+            <input id="imageInput" type="file" accept="image/*" style="display:none" />
+            <input id="videoInput" type="file" accept="video/*" style="display:none" />
+            <input id="fileInput" type="file" accept=".pdf,.txt,.md,.csv,.json,.py,.js,.html,.doc,.docx" style="display:none" />
             <button class="tool-btn" id="searchToggle" type="button">🌐 Webkeresés: Ki</button>
             <button class="tool-btn" id="clearActiveChatBtn" type="button">🗑 Csevegés törlése</button>
           </div>
           <div id="attachmentPreview"></div>
         </div>
         <form class="composer" id="form">
+          <div class="plus-wrap">
+            <button class="plus-btn" id="plusBtn" type="button" title="Csatolás és képgenerálás">＋</button>
+            <div class="plus-menu" id="plusMenu">
+              <button class="plus-item" id="pickImageBtn" type="button">🖼 Kép feltöltése</button>
+              <button class="plus-item" id="pickVideoBtn" type="button">🎬 Videó feltöltése</button>
+              <button class="plus-item" id="pickFileBtn" type="button">📎 Fájl feltöltése</button>
+              <button class="plus-item" id="genImageBtn" type="button">🎨 Kép létrehozása</button>
+            </div>
+          </div>
           <input id="input" type="text" placeholder="Írj egy üzenetet..." autocomplete="off" />
           <button id="sendBtn" type="submit">Küldés</button>
         </form>
@@ -736,6 +808,14 @@
     const input = document.getElementById("input");
     const sendBtn = document.getElementById("sendBtn");
     const fileInput = document.getElementById("fileInput");
+    const imageInput = document.getElementById("imageInput");
+    const videoInput = document.getElementById("videoInput");
+    const plusBtn = document.getElementById("plusBtn");
+    const plusMenu = document.getElementById("plusMenu");
+    const pickImageBtn = document.getElementById("pickImageBtn");
+    const pickVideoBtn = document.getElementById("pickVideoBtn");
+    const pickFileBtn = document.getElementById("pickFileBtn");
+    const genImageBtn = document.getElementById("genImageBtn");
     const searchToggle = document.getElementById("searchToggle");
     const attachmentPreview = document.getElementById("attachmentPreview");
 
@@ -747,6 +827,10 @@
     let isSigningIn = false;
     let pendingAttachment = null;
     let useWebSearch = false;
+    let imageMode = false;
+    const historyListEl = document.getElementById("historyList");
+    const overlay = document.getElementById("overlay");
+    const sidebar = document.getElementById("sidebar");
 
     function storageKey() {
       return currentUser ? `cosmic_sessions_${currentUser.id}` : null;
@@ -758,7 +842,11 @@
 
     function saveSessions() {
       const key = storageKey();
-      if (key) localStorage.setItem(key, JSON.stringify(sessions));
+      if (key) {
+        try {
+          localStorage.setItem(key, JSON.stringify(sessions));
+        } catch (_) {}
+      }
       if (currentUser?.id) {
         fetch(`/api/chats/${encodeURIComponent(currentUser.id)}`, {
           method: "PUT",
@@ -769,25 +857,34 @@
     }
 
     function renderAttachmentPreview() {
+      if (!attachmentPreview) return;
+      if (!pendingAttachment) {
+        attachmentPreview.innerHTML = "";
+        return;
+      }
       attachmentPreview.innerHTML = "";
-      if (!pendingAttachment) return;
       const chip = document.createElement("span");
       chip.className = "attachment-chip";
-      chip.innerHTML = `<span>${pendingAttachment.name}</span><button type="button" title="Eltávolítás">×</button>`;
-      chip.querySelector("button").addEventListener("click", () => {
+      const label = document.createElement("span");
+      label.textContent = pendingAttachment.name;
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.textContent = "×";
+      removeBtn.title = "Csatolmány eltávolítása";
+      removeBtn.addEventListener("click", () => {
         pendingAttachment = null;
-        fileInput.value = "";
         renderAttachmentPreview();
       });
+      chip.appendChild(label);
+      chip.appendChild(removeBtn);
       attachmentPreview.appendChild(chip);
     }
 
-    fileInput.addEventListener("change", () => {
-      const file = fileInput.files?.[0];
+    function handleSelectedFile(file, isVideo) {
       if (!file) return;
-      if (file.size > 8 * 1024 * 1024) {
-        appendBubble("ai", "A fájl túl nagy (maximum 8 MB).");
-        fileInput.value = "";
+      const maxSize = isVideo ? 20 * 1024 * 1024 : 8 * 1024 * 1024;
+      if (file.size > maxSize) {
+        appendBubble("ai", `A fájl túl nagy (maximum ${isVideo ? "20 MB" : "8 MB"}).`);
         return;
       }
       const reader = new FileReader();
@@ -796,13 +893,35 @@
         const base64 = result.includes(",") ? result.split(",")[1] : result;
         pendingAttachment = {
           name: file.name,
-          mime_type: file.type || "application/octet-stream",
+          mime_type: file.type || (isVideo ? "video/mp4" : "application/octet-stream"),
           data_base64: base64
         };
         renderAttachmentPreview();
       };
       reader.readAsDataURL(file);
+    }
+
+    plusBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      plusMenu.classList.toggle("open");
     });
+    document.addEventListener("click", () => plusMenu.classList.remove("open"));
+    plusMenu.addEventListener("click", (e) => e.stopPropagation());
+
+    pickImageBtn.addEventListener("click", () => { plusMenu.classList.remove("open"); imageInput.click(); });
+    pickVideoBtn.addEventListener("click", () => { plusMenu.classList.remove("open"); videoInput.click(); });
+    pickFileBtn.addEventListener("click", () => { plusMenu.classList.remove("open"); fileInput.click(); });
+    genImageBtn.addEventListener("click", () => {
+      plusMenu.classList.remove("open");
+      imageMode = !imageMode;
+      plusBtn.style.background = imageMode ? "rgba(168, 85, 247, 0.35)" : "";
+      input.placeholder = imageMode ? "Írd le, milyen képet hozzak létre..." : "Írj egy üzenetet...";
+      input.focus();
+    });
+
+    imageInput.addEventListener("change", () => { handleSelectedFile(imageInput.files?.[0], false); imageInput.value = ""; });
+    videoInput.addEventListener("change", () => { handleSelectedFile(videoInput.files?.[0], true); videoInput.value = ""; });
+    fileInput.addEventListener("change", () => { handleSelectedFile(fileInput.files?.[0], false); fileInput.value = ""; });
 
     searchToggle.addEventListener("click", () => {
       useWebSearch = !useWebSearch;
@@ -955,7 +1074,6 @@
     }
 
     async function handleAccessToken(accessToken) {
-      authError.textContent = "";
       authError.style.color = "#93c5fd";
       authError.textContent = "Google-fiók ellenőrzése...";
       try {
@@ -966,6 +1084,61 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Sikertelen belépés");
+        authError.textContent = "";
+        setUser(data.user);
+      } catch (err) {
+        authError.style.color = "#fca5a5";
+        authError.textContent = err.message || "Sikertelen belépés";
+        retryAuthBtn.style.display = "inline-flex";
+      } finally {
+        isSigningIn = false;
+        googleLoginBtn.disabled = false;
+        googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
+      }
+    }
+
+    function ensureTokenClient() {
+      if (!googleClientId || !window.google?.accounts?.oauth2) return false;
+      if (!tokenClient) {
+        tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: googleClientId,
+          scope: "openid profile email",
+          callback: (resp) => {
+            if (resp?.access_token) {
+              handleAccessToken(resp.access_token);
+            } else {
+              isSigningIn = false;
+              googleLoginBtn.disabled = false;
+              googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
+              authError.style.color = "#fca5a5";
+              authError.textContent = resp?.error || "A bejelentkezés meg lett szakítva.";
+            }
+          }
+        });
+      }
+      return true;
+    }
+
+    function loadGoogleScriptFallback() {
+      return new Promise((resolve) => {
+        if (window.google?.accounts?.oauth2) return resolve(true);
+        const existing = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
+        if (existing) {
+          existing.addEventListener("load", () => resolve(Boolean(window.google?.accounts?.oauth2)), { once: true });
+          existing.addEventListener("error", () => resolve(false), { once: true });
+          setTimeout(() => resolve(Boolean(window.google?.accounts?.oauth2)), 3000);
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.onload = () => resolve(Boolean(window.google?.accounts?.oauth2));
+        script.onerror = () => resolve(false);
+        document.head.appendChild(script);
+      });
+    }
+
     function renderGoogleSignInButton() {
       if (!googleClientId || !window.google?.accounts?.id || !gsiButtonWrap) return;
       try {
@@ -1159,15 +1332,43 @@
       const attachmentToSend = pendingAttachment;
       pendingAttachment = null;
       fileInput.value = "";
+      imageInput.value = "";
+      videoInput.value = "";
       renderAttachmentPreview();
+
+      const shouldGenerateImage = imageMode || /^\/?(kép|generálj képet|rajzolj)\s*:/i.test(text);
+      imageMode = false;
+      plusBtn.style.background = "";
+      input.placeholder = "Írj egy üzenetet...";
 
       input.value = "";
       sendBtn.disabled = true;
       const displayUserText = attachmentToSend ? `${text ? text + "\n" : ""}[Csatolmány: ${attachmentToSend.name}]` : text;
       appendBubble("user", displayUserText);
-      const aiBubble = appendBubble("ai", useWebSearch ? "Keresek és gondolkodom..." : "Gondolkodom...");
+      const aiBubble = appendBubble("ai", shouldGenerateImage ? "Kép készítése..." : (useWebSearch ? "Keresek és gondolkodom..." : "Gondolkodom..."));
 
       try {
+        if (shouldGenerateImage) {
+          const cleanPrompt = text.replace(/^\/?(kép|generálj képet|rajzolj)\s*:\s*/i, "").trim();
+          const res = await fetch("/api/image", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: cleanPrompt })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Képgenerálási hiba");
+          aiBubble.textContent = data.reply;
+          const img = document.createElement("img");
+          img.className = "gen-img";
+          img.src = `data:${data.mime_type || "image/png"};base64,${data.image_base64}`;
+          img.alt = cleanPrompt || "Generált kép";
+          aiBubble.appendChild(img);
+          s.messages.push({ role: "user", text: displayUserText }, { role: "ai", text: data.reply });
+          saveSessions();
+          renderHistoryList();
+          return;
+        }
+
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
