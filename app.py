@@ -21,10 +21,12 @@ GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 DATA_DIR = Path(os.environ.get("DATA_DIR", "data/chats"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
+
 class AttachmentItem(BaseModel):
     name: str
     mime_type: str
     data_base64: str
+
 
 class ChatRequest(BaseModel):
     message: str
@@ -32,65 +34,45 @@ class ChatRequest(BaseModel):
     attachments: list[AttachmentItem] = []
     use_search: bool = False
 
+
 class ChatsSyncRequest(BaseModel):
     sessions: list = []
+
 
 class TitleRequest(BaseModel):
     message: str
     reply: str = ""
 
+
 class GoogleAuthRequest(BaseModel):
     credential: str
 
+
 class GoogleTokenRequest(BaseModel):
     access_token: str
+
 
 def _safe_user_path(user_id: str) -> Path:
     clean_id = re.sub(r"[^a-zA-Z0-9_-]", "_", user_id or "guest")[:80]
     return DATA_DIR / f"{clean_id}.json"
 
-from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
-from google import genai
-from google.genai import types
-from google.oauth2 import id_token
-from google.auth.transport import requests as google_requests
-import urllib.request
-import json
-
-app = FastAPI()
-
-# Kliens inicializálása a GEMINI_API_KEY környezeti változóból
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
-
-class ChatRequest(BaseModel):
-    message: str
-    history: list = []
-
-class TitleRequest(BaseModel):
-    message: str
-    reply: str = ""
-
-class GoogleAuthRequest(BaseModel):
-    credential: str
-
-class GoogleTokenRequest(BaseModel):
-    access_token: str
 
 @app.get("/")
 def read_index():
     return FileResponse("index.html")
 
+
 @app.get("/api/config")
 def get_config():
     return {"google_client_id": GOOGLE_CLIENT_ID}
+
 
 @app.get("/avatar.png")
 def get_avatar():
     if os.path.exists("avatar.png"):
         return FileResponse("avatar.png")
     return JSONResponse({"error": "Nincs avatar.png a mappában"}, status_code=404)
+
 
 @app.post("/api/auth/google")
 def auth_google(req: GoogleAuthRequest):
@@ -112,6 +94,7 @@ def auth_google(req: GoogleAuthRequest):
         }
     except Exception as e:
         return JSONResponse({"error": f"Érvénytelen Google token: {e}"}, status_code=401)
+
 
 @app.post("/api/auth/google-token")
 def auth_google_token(req: GoogleTokenRequest):
@@ -136,6 +119,7 @@ def auth_google_token(req: GoogleTokenRequest):
         }
     except Exception as e:
         return JSONResponse({"error": f"Google belépési hiba: {e}"}, status_code=401)
+
 
 @app.post("/api/chat")
 def chat(req: ChatRequest):
@@ -181,36 +165,29 @@ def chat(req: ChatRequest):
     except Exception as e:
         return JSONResponse({"error": f"AI hiba: {e}"}, status_code=500)
 
+
 @app.get("/api/chats/{user_id}")
 def get_chats(user_id: str):
     path = _safe_user_path(user_id)
     if not path.exists():
         return {"sessions": []}
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return {"sessions": data if isinstance(data, list) else []}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {"sessions": data if isinstance(data, list) else []}
+    except Exception as e:
+        return JSONResponse({"error": f"Beolvasási hiba: {e}"}, status_code=500)
+
 
 @app.put("/api/chats/{user_id}")
 def save_chats(user_id: str, req: ChatsSyncRequest):
     path = _safe_user_path(user_id)
-    trimmed = (req.sessions or [])[:50]
-    path.write_text(json.dumps(trimmed, ensure_ascii=False), encoding="utf-8")
-    return {"ok": True}
+    try:
+        trimmed = (req.sessions or [])[:50]
+        path.write_text(json.dumps(trimmed, ensure_ascii=False), encoding="utf-8")
+        return {"ok": True}
     except Exception as e:
         return JSONResponse({"error": f"Mentési hiba: {e}"}, status_code=500)
 
-            model="gemini-3.5-flash-lite",
-            contents=req.message,
-            config=types.GenerateContentConfig(
-                system_instruction=(
-                    "A te neved Cosmic AI. Te egy saját, segítőkész, "
-                    "barátságos mesterséges intelligencia asszisztens vagy. "
-                    "Mindig magyarul, érthetően és lényegretörően válaszolj."
-                )
-            ),
-        )
-        return {"reply": response.text}
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
 
 @app.post("/api/title")
 def generate_title(req: TitleRequest):
