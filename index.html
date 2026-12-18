@@ -1,4 +1,49 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="hu" translate="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="google" content="notranslate" />
+  <title>Cosmic AI</title>
+  <style>
+    :root {
+      --bg: #070812;
+      --sidebar: #0b0d1b;
+      --panel: #12152a;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #eef0ff;
+      --muted: #98a0c8;
+      --accent1: #4f6cff;
+      --accent2: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      height: 100dvh;
+      width: 100vw;
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(900px 500px at 80% -10%, rgba(168, 85, 247, 0.14), transparent 60%),
+        radial-gradient(700px 450px at 15% 110%, rgba(79, 108, 255, 0.14), transparent 60%),
+        var(--bg);
+    }
+
     /* Oldalsáv */
     .sidebar {
       width: 64px;
@@ -14,15 +59,35 @@
       overflow: hidden;
       align-items: center;
     }
+
     .sidebar-top {
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
       padding-bottom: 10px;
-      border-bottom: 1px solid rgba(255,255,255,0.06);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       width: 100%;
     }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      min-width: 0;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid rgba(168, 85, 247, 0.6);
+      flex-shrink: 0;
+    }
+
     .sidebar-toggle {
       display: none;
       background: transparent;
@@ -36,25 +101,59 @@
       font-size: 1.1rem;
       flex-shrink: 0;
     }
+
     .sidebar-toggle:hover {
       background: var(--panel);
       color: var(--text);
       border-color: var(--border);
     }
+
     .sidebar .label {
       display: none;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.6);
-      z-index: 20;
-    }
-    .overlay.open { display: block; }
 
-    /* Laptopon (769px felett) kurzorra automatikusan kinyílik */
+    .btn-new {
+      background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 42px;
+      height: 42px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .nav-item {
+      padding: 10px;
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 42px;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .nav-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+
+    /* Laptopon (769px felett) kurzorra kinyílik */
     @media (min-width: 769px) {
       .sidebar:hover {
         width: 260px;
@@ -78,42 +177,191 @@
         padding: 9px 12px;
       }
     }
-<!-- ... existing code ... -->
-    .btn-new {
+
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 20;
+    }
+
+    .overlay.open {
+      display: block;
+    }
+
+    /* Fő rész */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+      position: relative;
+    }
+
+    .mobile-header {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(11, 13, 27, 0.9);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .icon-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    .chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .hero {
+      margin: auto;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 20px;
+    }
+
+    .hero img {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid rgba(168, 85, 247, 0.7);
+      box-shadow: 0 0 32px rgba(124, 58, 237, 0.35);
+    }
+
+    .hero h1 {
+      font-size: 1.7rem;
+      letter-spacing: -0.02em;
+    }
+
+    .badge {
+      font-size: 0.8rem;
+      color: #c4b5fd;
+      background: rgba(168, 85, 247, 0.14);
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .msg {
+      display: flex;
+      gap: 10px;
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+      align-items: flex-start;
+    }
+
+    .msg.user {
+      justify-content: flex-end;
+    }
+
+    .msg img.avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid rgba(168, 85, 247, 0.5);
+      flex-shrink: 0;
+    }
+
+    .bubble {
+      padding: 11px 14px;
+      border-radius: 14px;
+      line-height: 1.5;
+      font-size: 0.96rem;
+      max-width: 80%;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .msg.user .bubble {
+      background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.ai .bubble {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+
+    /* Üzenetküldő sáv */
+    .composer-wrap {
+      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      background: rgba(7, 8, 18, 0.85);
+      backdrop-filter: blur(10px);
+      flex-shrink: 0;
+    }
+
+    .composer {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px 6px 6px 12px;
+      align-items: center;
+    }
+
+    .composer input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 1rem;
+      padding: 8px 4px;
+    }
+
+    .composer input::placeholder {
+      color: var(--muted);
+    }
+
+    .composer button {
       background: linear-gradient(135deg, var(--accent1), var(--accent2));
       color: white;
       border: none;
       border-radius: 10px;
-      padding: 10px;
+      padding: 10px 16px;
       font-weight: 600;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      width: 42px;
-      height: 42px;
-      white-space: nowrap;
+      flex-shrink: 0;
     }
-    .nav-item {
-      padding: 10px;
-      border-radius: 8px;
-      color: var(--muted);
-      font-size: 0.92rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      width: 42px;
-      white-space: nowrap;
-      cursor: pointer;
+
+    .composer button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
-    .nav-item:hover {
-      background: rgba(255,255,255,0.04);
-      color: var(--text);
-    }
-<!-- ... existing code ... -->
-    /* ===== MOBILNÉZET (768px alatt) ===== */
+
+    /* Mobilnézet (768px alatt) */
     @media (max-width: 768px) {
       .sidebar {
         position: fixed;
@@ -155,18 +403,81 @@
       }
       .bubble {
         max-width: 85%;
-        font-size: 0.96rem;
+        font-size: 0.95rem;
       }
-<!-- ... existing code ... -->
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-top">
-      <div class="brand">
-        <img src="/avatar.png" alt="Cosmic AI" />
-        <span class="label">Cosmic AI</span>
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="overlay" id="overlay"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <img src="/avatar.png" alt="Cosmic AI" onerror="this.style.display='none'" />
+          <span class="label">Cosmic AI</span>
+        </div>
+        <button class="sidebar-toggle" id="sidebarToggle" type="button" title="Bezárás">✕</button>
       </div>
-      <button class="sidebar-toggle" id="sidebarToggle" type="button" title="Oldalsáv bezárása">✕</button>
-    </div>
-<!-- ... existing code ... -->
+
+      <button class="btn-new" id="newChat" type="button">
+        <span>＋</span>
+        <span class="label">Új csevegés</span>
+      </button>
+
+      <div class="nav-item" title="Előzmények">
+        <span>🕒</span>
+        <span class="label">Előzmények (helyi)</span>
+      </div>
+      <div class="nav-item" title="Beállítások">
+        <span>⚙️</span>
+        <span class="label">Beállítások</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="mobile-header">
+        <button class="icon-btn" id="menuBtn" type="button">☰</button>
+        <div style="font-weight:700;">Cosmic AI</div>
+        <button class="icon-btn" id="newChatMobile" type="button">＋ Új</button>
+      </header>
+
+      <section class="chat" id="chat">
+        <div class="hero" id="hero">
+          <img src="/avatar.png" alt="Cosmic AI" onerror="this.style.display='none'" />
+          <h1>Cosmic AI</h1>
+          <div class="badge">Online · Cosmic AI v1.0</div>
+        </div>
+      </section>
+
+      <div class="composer-wrap">
+        <form class="composer" id="form">
+          <input id="input" type="text" placeholder="Írj egy üzenetet..." autocomplete="off" />
+          <button id="sendBtn" type="submit">Küldés</button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("overlay");
+    const menuBtn = document.getElementById("menuBtn");
+    const sidebarToggle = document.getElementById("sidebarToggle");
+    const newChat = document.getElementById("newChat");
+    const newChatMobile = document.getElementById("newChatMobile");
+    const chat = document.getElementById("chat");
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    const sendBtn = document.getElementById("sendBtn");
+
+    let history = [];
+
+    function isMobile() {
+      return window.innerWidth <= 768;
+    }
+
     function toggleMenu(open) {
       if (isMobile()) {
         sidebar.classList.toggle("open", open);
@@ -178,11 +489,12 @@
     sidebarToggle.addEventListener("click", () => toggleMenu(false));
     overlay.addEventListener("click", () => toggleMenu(false));
 
-    // Telefonon bal szélről jobbra suhintással kihúzható, visszasuhintással becsukható oldalsáv
+    // Telefonon kézzel bal szélről jobbra suhintva kihúzható, visszasuhintva becsukható
     let touchStartX = 0;
     document.addEventListener("touchstart", (e) => {
       touchStartX = e.touches[0].clientX;
     }, { passive: true });
+
     document.addEventListener("touchend", (e) => {
       if (!isMobile()) return;
       const dx = e.changedTouches[0].clientX - touchStartX;
@@ -190,11 +502,37 @@
       if (sidebar.classList.contains("open") && dx < -60) toggleMenu(false);
     }, { passive: true });
 
+    function addMessage(role, text) {
+      const hero = document.getElementById("hero");
+      if (hero) hero.remove();
+
+      const row = document.createElement("div");
+      row.className = "msg " + role;
+
+      if (role === "ai") {
+        const img = document.createElement("img");
+        img.src = "/avatar.png";
+        img.className = "avatar";
+        img.alt = "AI";
+        img.onerror = () => { img.style.display = "none"; };
+        row.appendChild(img);
+      }
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+      row.appendChild(bubble);
+
+      chat.appendChild(row);
+      chat.scrollTop = chat.scrollHeight;
+      return bubble;
+    }
+
     function resetChat() {
       history = [];
       chat.innerHTML = `
         <div class="hero" id="hero">
-          <img src="/avatar.png" alt="Cosmic AI" />
+          <img src="/avatar.png" alt="Cosmic AI" onerror="this.style.display='none'" />
           <h1>Cosmic AI</h1>
           <div class="badge">Online · Cosmic AI v1.0</div>
         </div>`;
@@ -203,4 +541,34 @@
 
     newChat.addEventListener("click", resetChat);
     newChatMobile.addEventListener("click", resetChat);
-<!-- ... existing code ... -->
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = "";
+      sendBtn.disabled = true;
+      addMessage("user", text);
+      const aiBubble = addMessage("ai", "Gondolkodom...");
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, history })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Szerverhiba");
+        aiBubble.textContent = data.reply;
+        history.push({ role: "user", text }, { role: "ai", text: data.reply });
+      } catch (err) {
+        aiBubble.textContent = "Hiba: " + err.message;
+      } finally {
+        sendBtn.disabled = false;
+        chat.scrollTop = chat.scrollHeight;
+      }
+    });
+  </script>
+</body>
+</html>
