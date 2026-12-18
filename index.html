@@ -418,21 +418,107 @@
 
     .composer button:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    /* Belépési kapu (felugró / teljes képernyős kártya) */
+    /* Bal felső spirális galaxis és jobb oldali csillagok a belépő képernyőn */
     .auth-gate {
       position: fixed;
       inset: 0;
-      background: rgba(7, 8, 18, 0.92);
-      backdrop-filter: blur(12px);
+      z-index: 60;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 20px;
-      z-index: 60;
+      background:
+        radial-gradient(900px 500px at 80% -10%, rgba(168, 85, 247, 0.14), transparent 60%),
+        radial-gradient(700px 450px at 15% 110%, rgba(79, 108, 255, 0.14), transparent 60%),
+        var(--bg);
+      overflow: hidden;
     }
-    .auth-gate.hidden { display: none; }
+
+    .auth-gate.hidden {
+      display: none;
+    }
+
+    .auth-galaxy {
+      position: absolute;
+      left: -170px;
+      top: -170px;
+      width: 560px;
+      height: 560px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 52% 52%, rgba(255, 250, 230, 0.42), rgba(56, 189, 248, 0.22) 26%, transparent 56%),
+        conic-gradient(from 35deg, rgba(236, 72, 153, 0.42), rgba(59, 130, 246, 0.58), rgba(168, 85, 247, 0.55), rgba(244, 63, 94, 0.35), rgba(59, 130, 246, 0.58)),
+        linear-gradient(155deg, rgba(224, 242, 254, 0.36) 0%, rgba(129, 140, 248, 0.14) 48%, transparent 72%);
+      filter: blur(22px);
+      opacity: 0.92;
+      pointer-events: none;
+      animation: galaxySpin 48s linear infinite;
+      -webkit-mask-image: radial-gradient(circle at 52% 52%, #000 32%, rgba(0,0,0,0.72) 62%, transparent 82%);
+      mask-image: radial-gradient(circle at 52% 52%, #000 32%, rgba(0,0,0,0.72) 62%, transparent 82%);
+    }
+
+    .auth-galaxy::after {
+      content: "";
+      position: absolute;
+      left: 46%;
+      top: -12%;
+      width: 140px;
+      height: 66%;
+      transform: rotate(22deg);
+      background: linear-gradient(180deg, rgba(224, 242, 254, 0.5), rgba(168, 85, 247, 0.18) 65%, transparent 100%);
+      filter: blur(18px);
+      pointer-events: none;
+    }
+
+    .auth-stars {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(1.5px 1.5px at 78% 18%, rgba(255,255,255,0.9), transparent),
+        radial-gradient(2px 2px at 88% 34%, rgba(196,181,253,0.95), transparent),
+        radial-gradient(1.2px 1.2px at 72% 48%, rgba(255,255,255,0.75), transparent),
+        radial-gradient(2.2px 2.2px at 93% 62%, rgba(147,197,253,0.9), transparent),
+        radial-gradient(1.4px 1.4px at 82% 76%, rgba(255,255,255,0.85), transparent),
+        radial-gradient(1.8px 1.8px at 66% 84%, rgba(233,213,255,0.8), transparent),
+        radial-gradient(1px 1px at 95% 22%, rgba(255,255,255,0.7), transparent),
+        radial-gradient(1.5px 1.5px at 61% 28%, rgba(255,255,255,0.65), transparent);
+      animation: starsTwinkle 5s ease-in-out infinite alternate;
+    }
+
+    @keyframes galaxySpin {
+      from { transform: rotate(0deg) scale(1); }
+      to { transform: rotate(360deg) scale(1.04); }
+    }
+
+    @keyframes starsTwinkle {
+      0% { opacity: 0.65; }
+      100% { opacity: 1; }
+    }
+
+    .auth-perks {
+      position: fixed;
+      left: 28px;
+      bottom: 24px;
+      z-index: 62;
+      max-width: 380px;
+      background: transparent;
+      border: none;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.45;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+    }
+    .auth-perks strong { color: var(--text); font-weight: 600; }
 
     .auth-card {
+      position: relative;
+      z-index: 61;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 18px;
@@ -499,6 +585,8 @@
 </head>
 <body>
   <div class="auth-gate" id="authGate">
+    <div class="auth-galaxy" aria-hidden="true"></div>
+    <div class="auth-stars" aria-hidden="true"></div>
     <div class="auth-card">
       <img src="/avatar.png" alt="Cosmic AI" onerror="this.style.display='none'" />
       <h2>Cosmic AI</h2>
@@ -507,6 +595,11 @@
         Bejelentkezés Google-fiókkal
       </button>
       <div class="auth-error" id="authError"></div>
+    </div>
+    <div class="auth-perks" aria-label="Miért jó a Cosmic AI">
+      <div><strong>Gyors magyar válaszok:</strong> azonnal segít tanulásban, ötletelésben és kérdésekben.</div>
+      <div><strong>Saját fiók és előzmények:</strong> a beszélgetéseid külön maradnak a Google-profilodhoz.</div>
+      <div><strong>Bárhonnan elérhető:</strong> telefonon és gépen is ugyanazt a letisztult élményt adja.</div>
     </div>
   </div>
 
@@ -587,6 +680,7 @@
     let activeSessionId = null;
     let googleClientId = "";
     let tokenClient = null;
+    let isSigningIn = false;
 
     function storageKey() {
       return currentUser ? `cosmic_sessions_${currentUser.id}` : null;
@@ -734,6 +828,8 @@
 
     async function handleAccessToken(accessToken) {
       authError.textContent = "";
+      authError.style.color = "#93c5fd";
+      authError.textContent = "Google-fiók ellenőrzése...";
       try {
         const res = await fetch("/api/auth/google-token", {
           method: "POST",
@@ -742,9 +838,15 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Sikertelen belépés");
+        authError.textContent = "";
         setUser(data.user);
       } catch (err) {
+        authError.style.color = "#fca5a5";
         authError.textContent = err.message;
+      } finally {
+        isSigningIn = false;
+        googleLoginBtn.disabled = false;
+        googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
       }
     }
 
@@ -755,8 +857,19 @@
         client_id: googleClientId,
         scope: "openid profile email",
         prompt: "select_account",
+        error_callback: (err) => {
+          isSigningIn = false;
+          googleLoginBtn.disabled = false;
+          googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
+          authError.style.color = "#fca5a5";
+          authError.textContent = "A Google felugró ablak nem nyílt meg vagy megszakadt (" + (err?.type || "popup") + ").";
+        },
         callback: (resp) => {
           if (resp.error) {
+            isSigningIn = false;
+            googleLoginBtn.disabled = false;
+            googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
+            authError.style.color = "#fca5a5";
             authError.textContent = "Belépés megszakítva: " + resp.error;
             return;
           }
@@ -766,12 +879,77 @@
       return true;
     }
 
-    googleLoginBtn.addEventListener("click", () => {
-      authError.textContent = "";
+    function loadGoogleScriptFallback() {
+      return new Promise((resolve) => {
+        if (window.google?.accounts?.oauth2) return resolve(true);
+        const existing = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
+        if (existing) {
+          existing.addEventListener("load", () => resolve(Boolean(window.google?.accounts?.oauth2)), { once: true });
+          existing.addEventListener("error", () => resolve(false), { once: true });
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.onload = () => resolve(Boolean(window.google?.accounts?.oauth2));
+        script.onerror = () => resolve(false);
+        document.head.appendChild(script);
+      });
+    }
+
+    googleLoginBtn.addEventListener("click", async () => {
+      if (isSigningIn) return;
+      isSigningIn = true;
+      googleLoginBtn.disabled = true;
+      googleLoginBtn.textContent = "Fiókválasztó megnyitása...";
+      authError.style.color = "#93c5fd";
+      authError.textContent = "Kapcsolódás a Google-bejelentkezéshez...";
+
+      if (!googleClientId) {
+        try {
+          const res = await fetch("/api/config");
+          const cfg = await res.json();
+          googleClientId = (cfg.google_client_id || "").trim();
+        } catch (_) {}
+      }
+
+      if (!googleClientId) {
+        isSigningIn = false;
+        googleLoginBtn.disabled = false;
+        googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
+        authError.style.color = "#fca5a5";
+        authError.textContent = "Hiányzik a GOOGLE_CLIENT_ID a szerveren (Render Environment).";
+        return;
+      }
+
+      if (!ensureTokenClient()) {
+        await loadGoogleScriptFallback();
+      }
+
       if (ensureTokenClient()) {
-        tokenClient.requestAccessToken({ prompt: "select_account" });
+        try {
+          tokenClient.requestAccessToken({ prompt: "select_account" });
+          setTimeout(() => {
+            if (isSigningIn) {
+              isSigningIn = false;
+              googleLoginBtn.disabled = false;
+              googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
+            }
+          }, 8000);
+        } catch (err) {
+          isSigningIn = false;
+          googleLoginBtn.disabled = false;
+          googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
+          authError.style.color = "#fca5a5";
+          authError.textContent = "Nem sikerült elindítani a Google-belépést: " + err.message;
+        }
       } else {
-        authError.textContent = "A Google bejelentkezés még tölt, próbáld újra pár másodperc múlva.";
+        isSigningIn = false;
+        googleLoginBtn.disabled = false;
+        googleLoginBtn.textContent = "Bejelentkezés Google-fiókkal";
+        authError.style.color = "#fca5a5";
+        authError.textContent = "A Google-szkript nem érhető el (ellenőrizd a böngésző blokkolót vagy a Google Cloud Origins beállítást).";
       }
     });
 
@@ -783,10 +961,21 @@
       try {
         const res = await fetch("/api/config");
         const cfg = await res.json();
-        googleClientId = cfg.google_client_id || "";
+        googleClientId = (cfg.google_client_id || "").trim();
+        if (!googleClientId) {
+          authError.textContent = "Hiányzik a GOOGLE_CLIENT_ID a szerveren.";
+          return;
+        }
+        let attempts = 0;
         const waitGoogle = setInterval(() => {
-          if (ensureTokenClient()) clearInterval(waitGoogle);
-        }, 200);
+          attempts += 1;
+          if (ensureTokenClient()) {
+            clearInterval(waitGoogle);
+          } else if (attempts >= 40) {
+            clearInterval(waitGoogle);
+            authError.textContent = "A Google-szkript nem töltött be (ellenőrizd a blokkolókat/hálózatot).";
+          }
+        }, 250);
       } catch (_) {
         authError.textContent = "Nem sikerült betölteni a bejelentkezési beállítást.";
       }
@@ -830,8 +1019,10 @@
       if (!text) return;
 
       const s = activeSession() || createNewSession(true);
-      if (s.messages.length === 0) {
-        s.title = text.slice(0, 32);
+      const isFirstTurn = s.messages.length === 0;
+      if (isFirstTurn) {
+        const lower = text.toLowerCase();
+        s.title = (lower === "szia" || lower === "helló" || lower === "hello") ? "Üdvözlés" : text.slice(0, 28);
       }
 
       input.value = "";
@@ -851,6 +1042,23 @@
         s.messages.push({ role: "user", text }, { role: "ai", text: data.reply });
         saveSessions();
         renderHistoryList();
+
+        if (isFirstTurn) {
+          fetch("/api/title", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: text, reply: data.reply })
+          })
+            .then((r) => r.json())
+            .then((tData) => {
+              if (tData && tData.title) {
+                s.title = tData.title;
+                saveSessions();
+                renderHistoryList();
+              }
+            })
+            .catch(() => {});
+        }
       } catch (err) {
         aiBubble.textContent = "Hiba: " + err.message;
       } finally {
