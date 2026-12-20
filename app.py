@@ -196,7 +196,7 @@ async def generate_title(req: TitleRequest):
             f"Üzenet: {req.message[:200]}\nVálasz: {req.reply[:200]}"
         )
         resp = client.models.generate_content(
-            model=os.environ.get("GEMINI_TITLE_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
+            model=os.environ.get("GEMINI_TITLE_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash",
             contents=prompt,
         )
         title = (getattr(resp, "text", "") or "").strip().strip('"').strip("'")
@@ -240,8 +240,8 @@ async def chat_endpoint(req: ChatRequest):
     current_parts.append(types.Part.from_text(text=msg or "Elemezd a csatolt fájlt."))
     contents.append(types.Content(role="user", parts=current_parts))
 
-    primary_model = (os.environ.get("GEMINI_CHAT_MODEL") or "gemini-2.5-flash").strip()
-    fallback_models = [primary_model, "gemini-2.5-flash", "gemini-2.0-flash"]
+    primary_model = (os.environ.get("GEMINI_CHAT_MODEL") or "gemini-3.8-flash").strip()
+    fallback_models = [primary_model, "gemini-3.8-flash", "gemini-2.5-flash"]
     seen: List[str] = []
     models_to_try: List[str] = []
     for m in fallback_models:
@@ -316,23 +316,42 @@ async def generate_image(req: ImageRequest):
         )
 
     hf_model = (os.environ.get("HF_IMAGE_MODEL") or "black-forest-labs/FLUX.1-schnell").strip()
-    hf_url = f"https://router.huggingface.co/hf-inference/models/{hf_model}"
-    try:
-        r = requests.post(
-            hf_url,
-            headers={"Authorization": f"Bearer {hf_token}", "Accept": "image/png"},
-            json={"inputs": prompt},
-            timeout=90,
-        )
-        if r.status_code != 200:
-            return JSONResponse(
-                {"error": f"Hugging Face képgenerálási hiba ({r.status_code}): {r.text[:300]}"},
-                status_code=502,
+    hf_models: List[str] = []
+    for m in [
+        hf_model,
+        "black-forest-labs/FLUX.1-schnell",
+        "stabilityai/stable-diffusion-xl-base-1.0",
+        "runwayml/stable-diffusion-v1-5",
+    ]:
+        if m and m not in hf_models:
+            hf_models.append(m)
+
+    last_hf_err = ""
+    for model_id in hf_models:
+        hf_url = f"https://router.huggingface.co/hf-inference/models/{model_id}"
+        try:
+            r = requests.post(
+                hf_url,
+                headers={"Authorization": f"Bearer {hf_token}", "Accept": "image/png"},
+                json={"inputs": prompt},
+                timeout=90,
             )
-        content_type = r.headers.get("content-type", "image/png")
-        if "image" not in content_type:
-            return JSONResponse({"error": "A Hugging Face nem képet adott vissza."}, status_code=502)
-        b64 = base64.b64encode(r.content).decode("utf-8")
-        return {"reply": f"Elkészült kép (Hugging Face): {prompt}", "image_base64": b64, "mime_type": content_type}
-    except Exception as e:
-        return JSONResponse({"error": f"Hugging Face hálózati hiba: {e}"}, status_code=502)
+            if r.status_code == 200:
+                content_type = r.headers.get("content-type", "image/png")
+                if "image" in content_type:
+                    b64 = base64.b64encode(r.content).decode("utf-8")
+                    return {
+                        "reply": f"Elkészült kép (Hugging Face - {model_id}): {prompt}",
+                        "image_base64": b64,
+                        "mime_type": content_type,
+                    }
+                last_hf_err = "A Hugging Face nem képet adott vissza."
+            else:
+                last_hf_err = f"({r.status_code}) {r.text[:250]}"
+        except Exception as e:
+            last_hf_err = f"hálózati hiba: {e}"
+
+    return JSONResponse(
+        {"error": f"Hugging Face képgenerálási hiba: {last_hf_err}"},
+        status_code=502,
+    )
